@@ -91,6 +91,7 @@ src/lib/
 ├─ tailored/handoff.ts       이력서 작업 공간 요청문, 권유 기준 (순수, D-30)
 ├─ tailored/handoff-data.ts  리비전·공고·키트에서 요청문 만들기 (서버)
 ├─ tailored/limits.ts        클라이언트에서도 쓰는 한도(다듬기 요청 길이) (순수)
+├─ research/repo.ts          기업 조사 결과 저장·최신 읽기, 30일 기준, 분석 뒤 자동·수동 조사 작업 넣기 (D-35)
 ├─ interview/
 │  ├─ repo.ts                면접 준비·리비전·요청
 │  └─ sources.ts             출처 링크 정리
@@ -113,7 +114,9 @@ src/lib/
    └─ tasks/                 작업 종류별 처리기와 출력 스키마
       ├─ index.ts            JobType → 처리기 등록
       ├─ schemas.ts          AnalysisResult, ImportedApplications
-      ├─ analyze-posting.ts
+      ├─ analyze-posting.ts  분석 저장 뒤 기업 조사를 필요할 때만 큐에 넣음
+      ├─ research-schemas.ts CompanyResearch, sanitizeResearch (화면에서도 씀, DB 없음)
+      ├─ research-company.ts research_company (웹 검색·읽기만)
       ├─ import-resume.ts
       ├─ import-applications.ts
       ├─ tailor-schemas.ts   TailorOutput
@@ -129,6 +132,7 @@ src/lib/
 | 1 | config, settings, backup, db/*, domain/*, resume/schema·repo, companies, postings, applications, search, extract/*, ai/runner·claude-cli·health·queue·prompt, ai/tasks/index·schemas·analyze-posting·import-resume·import-applications |
 | 2 추가 | documents/*, applications/sort·stages·backfill (`docs/plans/phase-2-past-records.md`) / stats/* (`docs/plans/phase-2-stats.md`) |
 | 3 | kit/*, resume/diff, tailored/repo, applications/submitted, pdf/*, ai/revision, ai/tasks/tailor-* (`docs/plans/phase-3-tailored-resume.md`) |
+| 3 뒤 추가 | research/repo, ai/tasks/research-* (D-35, 작업 기록 `docs/work/company-research.md`) |
 | 4 | interview/*, ai/tasks/interview-schemas·prepare-interview |
 | 5 | sync/repo, ai/tasks/site-sync-* |
 
@@ -178,6 +182,8 @@ src/app/
 │     ├─ page.tsx            공고 상세 (상단 + 탭)
 │     ├─ ApplyForm.tsx       지원 완료 폼 (3단계에 제출 이력서 선택 추가)
 │     ├─ StatusForm.tsx      상태 변경 폼
+│     ├─ CompanyTab.tsx      기업 정보 탭 (서버, D-35)
+│     ├─ ResearchButton.tsx  [조사하기]·[다시 조사]
 │     ├─ TailoredTab.tsx     맞춤 이력서 탭     (3단계, 서버)
 │     ├─ ProfilePicker.tsx   직무·프로필·추가 조정 고르기 (3단계, 클라이언트)
 │     ├─ TailoredControls.tsx 리비전 선택·미리보기·체크리스트·다듬기·작업 공간 요청·바뀐 곳 비교 (3단계, 클라이언트)
