@@ -7,9 +7,9 @@
 
 ## 현재 단계
 
-- 현황판(마일스톤 순서·백로그·사용자 할 일, 목표일 없음): [docs/pm/status.md](docs/pm/status.md). 메인 세션은 PM 역할을 한다([.claude/rules/pm.md](.claude/rules/pm.md)), 현황 보고는 `/project-status`.
+- 현황판(마일스톤 순서·백로그·사용자 할 일, 목표일 없음): [docs/pm/status.md](docs/pm/status.md). 메인 세션은 PM이자 실무 담당이다([.claude/rules/pm.md](.claude/rules/pm.md)), 현황 보고는 `/project-status`.
 
-- **1·2·3단계 구현·검증 완료, `main`에 병합됨** (3단계 맞춤 이력서 2026-11-23). 다음은 4단계(면접 준비, `/feature-workflow`로 진행). 구현은 사용자가 명시적으로 지시할 때만, `docs/plans/`의 단계 순서대로 한다.
+- **1·2·3단계 구현·검증 완료, `main`에 병합됨** (3단계 맞춤 이력서 2026-11-23). 다음은 4단계(면접 준비, `/feature-workflow`로 진행). 구현은 사용자가 지시해 목표·완료 기준이 확립된 일만, `docs/plans/`의 단계 순서대로 한다.
 - Claude Code CLI 로그인과 응답 모양은 확인했다(2026-11-16, 2.1.325).
 
 ## 꼭 지킬 것
@@ -68,8 +68,8 @@ scripts/         실행·시드          data/            실행 데이터(git �
 |---|---|
 | [.claude/rules/docs.md](.claude/rules/docs.md) | 문서 작성·배치 (항상) |
 | [.claude/rules/ask-first.md](.claude/rules/ask-first.md) | 큰 결정·필수 결정은 멈추고 묻기 (항상) |
-| [.claude/rules/pm.md](.claude/rules/pm.md) | 메인 세션 = PM: 위임·진행 관리·현황판·보고 (항상) |
-| [.claude/rules/workflow.md](.claude/rules/workflow.md) | 서브에이전트 워크플로우, 보고서 상태 블록 (항상) |
+| [.claude/rules/pm.md](.claude/rules/pm.md) | 메인 세션 = PM·실무: 진행 관리·현황판·보고, 기획~병합 직접 (항상) |
+| [.claude/rules/workflow.md](.claude/rules/workflow.md) | 작업 워크플로우(멈추는 때, 독립 검토), 검증 보고서 상태 블록 (항상) |
 | [.claude/rules/git.md](.claude/rules/git.md) | 완료된 작업은 알아서 커밋·`main` 병합, push·강제 작업은 묻기 (항상) |
 | [.claude/rules/code-structure.md](.claude/rules/code-structure.md) | `src/**` |
 | [.claude/rules/nextjs.md](.claude/rules/nextjs.md) | `src/app/**` 등 |
@@ -78,16 +78,14 @@ scripts/         실행·시드          data/            실행 데이터(git �
 
 ## 서브에이전트
 
-메인 세션(PM)이 아래 에이전트에게 일을 맡기고 관리한다. 제품 코드는 developer가 고친다.
+새 기능·다음 단계·큰 변경은 `/feature-workflow <요청>`으로 진행한다. **메인 세션이** 목표·완료 기준 확립 → 설계 → 개발(테스트 먼저) → 테스트·검증 → 병합을 직접 한다(2026-11-30). 단계가 정상이면 승인 없이 이어 가고, 큰 결정·목표 변경·만드는 것이 갈리는 선택이 나오면 멈추고 묻는다. 해결하지 못하면 실패 사유를 적는다([.claude/skills/feature-workflow/SKILL.md](.claude/skills/feature-workflow/SKILL.md)).
 
-새 기능·다음 단계·큰 변경은 `/feature-workflow <요청>`으로 진행한다. 순서: product-planner 설계 → 사용자 검토 → developer → 검증 3개 나란히(reviewer-ui·logic·quality, 수정 필요 시 developer로 최대 2회) → 병합. 결정이 필요하면 멈추고 묻고, 설계가 다시 필요하면 planner로 되돌리고, 해결하지 못하면 실패 사유를 적는다([.claude/skills/feature-workflow/SKILL.md](.claude/skills/feature-workflow/SKILL.md)).
+아래 검증 에이전트는 **독립 검토·테스트가 필요하다고 판단할 때만** 부른다(DB·데이터 일괄 변경, 파일·프로세스·외부 입력, 보안, AI 프롬프트·지어내기 방지, 큰 변경 등). 기획·개발 에이전트는 두지 않는다.
 
 | 에이전트 | 모델 | 하는 일 |
 |---|---|---|
-| [product-planner](.claude/agents/product-planner.md) | Opus | 설계(작업 기록·기획·계획 문서 작성), 재설계, 기획 검토·다음 작업 제안. 코드는 고치지 않음 |
-| [developer](.claude/agents/developer.md) | Sonnet | 승인된 설계 구현, 테스트 먼저 작성·실행, 리뷰 지적 수정. 작업 브랜치에만 커밋 |
 | [reviewer-ui](.claude/agents/reviewer-ui.md) | Sonnet | 검증(화면·E2E): 별도 폴더에서 빌드·E2E, 화면 문서·디자인 일치. 수정하지 않음 |
 | [reviewer-logic](.claude/agents/reviewer-logic.md) | Sonnet | 검증(로직·데이터): Vitest·타입 검사, 설계·계획 충족, DB·날짜·테스트 품질. 수정하지 않음 |
 | [reviewer-quality](.claude/agents/reviewer-quality.md) | Sonnet | 검증(성능·구조·품질): lint, 성능·의존 방향·중복, 로컬 앱에 필요한 보안만. 수정하지 않음 |
 
-세 검증 에이전트의 공통 지침: [.claude/review-common.md](.claude/review-common.md)
+검증 에이전트의 공통 지침: [.claude/review-common.md](.claude/review-common.md)
