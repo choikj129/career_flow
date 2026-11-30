@@ -6,11 +6,13 @@ import { assertHttpUrl } from '@/lib/domain/normalize';
 import { latestJobFor } from '@/lib/ai/queue';
 import {
   deletePosting,
+  getPosting,
   providePostingText,
   updatePostingInfo,
   reanalyzePosting,
   registerPosting,
 } from '@/lib/postings/repo';
+import { enqueueCompanyResearch } from '@/lib/research/repo';
 import { run } from './run';
 import type { ActionResult } from './types';
 
@@ -80,6 +82,16 @@ export async function deletePostingFromListAction(postingId: number): Promise<Ac
   return run(() => {
     deletePosting(z.number().int().parse(postingId));
   }, '공고를 삭제했습니다');
+}
+
+/** 기업 정보 탭 [조사하기]·[다시 조사]·[다시 시도](D-35). 공고의 회사를 조사한다. 진행 중이면 거절. */
+export async function researchCompanyAction(postingId: number): Promise<ActionResult> {
+  return run(() => {
+    const id = z.number().int().parse(postingId);
+    const companyId = getPosting(id)?.companyId;
+    if (companyId == null) throw new Error('분석이 끝나 회사가 정해진 뒤 조사할 수 있습니다.');
+    enqueueCompanyResearch(companyId, id);
+  }, '기업 조사를 시작했습니다');
 }
 
 /** 상세 화면 [수정]: 회사명·포지션. */

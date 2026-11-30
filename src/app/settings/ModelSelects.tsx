@@ -5,6 +5,7 @@ import { useAction } from "@/app/_components/useAction";
 
 const ROWS = [
   { type: "analyze_posting", label: "공고 분석" },
+  { type: "research_company", label: "기업 조사" },
   { type: "import_resume", label: "이력서 가져오기" },
   { type: "import_applications", label: "지원 내역 가져오기" },
   { type: "tailor_resume", label: "맞춤 이력서 공고 용어 맞추기" },

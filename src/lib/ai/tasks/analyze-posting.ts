@@ -10,6 +10,7 @@ import { getModelFor } from '@/lib/settings';
 import { toCliJsonSchema } from './json-schema';
 import { runValidated } from './run-validated';
 import { getUsableKit, readKitMasterOrNull } from '@/lib/kit/repo';
+import { enqueueCompanyResearchIfNeeded } from '@/lib/research/repo';
 import { normalizeProfileRec, profileSkeletonMd, profileTableMd } from '@/lib/kit/profile-table';
 import { analysisOutputSchema, type AnalysisResult } from './schemas';
 
@@ -69,5 +70,8 @@ export const analyzePosting: JobHandler = async ({ jobId, payload, runner, workD
     ...(kit && profileRecommendation ? { profileRecommendation: normalizeProfileRec(profileRecommendation, kit.parsed, text, kit.id) } : {}),
   };
   saveAnalysis(postingId, resume.id, result, jobId, db);
+  // 회사가 정해졌으면 기업 정보 조사를 필요할 때만 큐에 넣는다(D-35: 없거나 30일 지남, 진행 중 아님)
+  const companyId = getPosting(postingId, db)?.companyId;
+  if (companyId != null) enqueueCompanyResearchIfNeeded(companyId, postingId, db);
   return { result: { postingId, fitScore: result.fit.score }, sessionId, usage, model };
 };

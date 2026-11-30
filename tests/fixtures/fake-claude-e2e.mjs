@@ -51,7 +51,9 @@ const kind = keys.includes('fit')
       ? 'import_applications'
       : keys.includes('ok')
         ? 'health'
-        : 'unknown';
+        : keys.includes('talent')
+          ? 'research_company'
+          : 'unknown';
 const tailored = kind === 'tailor_resume' || kind === 'revise_tailored';
 
 if (process.env.FAKE_CLAUDE_LOG) {
@@ -205,6 +207,29 @@ function resume() {
   };
 }
 
+// 기업 조사: 프롬프트의 "- 표시 이름: X" 줄로 회사 이름을 넣는다. 출처 하나는 일부러 이상한 주소(저장 전에 걸러져야 함).
+function research() {
+  const name = stdin.match(/^- 표시 이름: (.+)$/m)?.[1]?.trim() ?? '가상회사';
+  return {
+    overview: `${name}는 결제 플랫폼을 만드는 가상의 회사다.`,
+    products: [`${name}페이`, `${name} 정산`],
+    size: '직원 약 300명, 시리즈 C(가상)',
+    talent: { summary: '스스로 문제를 정의하고 끝까지 해결하는 사람', values: ['주도성', '투명한 소통', '고객 집착'] },
+    recentNews: [
+      { title: `${name}, 시리즈 C 투자 유치`, date: '2026-10-15', summary: '가상의 투자 기사 요약', url: 'https://news.example.com/research-1' },
+      { title: '잘못된 주소 기사', date: null, summary: '걸러져야 한다', url: 'javascript:alert(1)' },
+    ],
+    techStack: ['Kotlin', 'Spring Boot', 'Kafka', 'AWS'],
+    techBlog: [{ title: `${name} 기술 블로그`, url: 'https://tech.example.com' }],
+    culture: ['자율 출퇴근', '분기별 회고'],
+    notes: ['결제 안정성 경험을 강조하면 좋다'],
+    sources: [
+      { title: '회사 소개', url: 'https://example.com/about' },
+      { title: '회사 소개(중복)', url: 'https://example.com/about' },
+    ],
+  };
+}
+
 function applications() {
   const re = /^([^,\n]+),([^,\n]+),(remember|wanted|groupby|jobkorea|other),(\d{4}-\d{2}-\d{2}),(applied|document_passed|interview|final_passed|rejected|withdrawn)$/gm;
   const rows = [];
@@ -229,6 +254,6 @@ switch (mode) {
     break;
   default:
     success(
-      kind === 'analyze_posting' ? analysis() : tailored ? tailorOutput() : kind === 'import_resume' ? resume() : kind === 'import_applications' ? applications() : kind === 'health' ? { ok: true } : {},
+      kind === 'analyze_posting' ? analysis() : tailored ? tailorOutput() : kind === 'import_resume' ? resume() : kind === 'import_applications' ? applications() : kind === 'health' ? { ok: true } : kind === 'research_company' ? research() : {},
     );
 }

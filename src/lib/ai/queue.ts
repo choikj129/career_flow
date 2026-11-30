@@ -26,6 +26,7 @@ export const JOB_TIMEOUT_MS: Record<JobType, number> = {
   import_applications: 300_000,
   tailor_resume: 300_000,
   revise_tailored: 300_000,
+  research_company: 600_000, // 웹 검색·읽기를 여러 번 하므로 길게
 };
 
 const now = () => new Date().toISOString();

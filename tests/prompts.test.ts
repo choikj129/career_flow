@@ -8,11 +8,12 @@ const DIR = resolve(__dirname, '../prompts');
 const files = readdirSync(DIR).filter((f) => f.endsWith('.md'));
 
 describe('prompts/*.md', () => {
-  test('TC-AI-30 프롬프트는 5개(분석·이력서 가져오기·지원 내역 가져오기·공고 용어 맞추기·다듬기)', () => {
+  test('TC-AI-30 프롬프트는 6개(분석·이력서 가져오기·지원 내역 가져오기·공고 용어 맞추기·다듬기·기업 조사)', () => {
     expect([...files].sort()).toEqual([
       'analyze-posting.md',
       'import-applications.md',
       'import-resume.md',
+      'research-company.md',
       'revise-tailored.md',
       'tailor-resume.md',
     ]);
@@ -77,6 +78,18 @@ describe('prompts/*.md', () => {
     const t = readFileSync(join(DIR, 'import-resume.md'), 'utf8');
     expect(t).toMatch(/추측해서 채우지 않는다/);
     expect(t).toMatch(/YYYY-MM/);
+  });
+
+  test('TC-CR-09 기업 조사 프롬프트: 웹에서 확인한 것만, 출처, 같은 이름 회사 구분, 로그인 페이지 안 읽음, 변수', () => {
+    const t = readFileSync(join(DIR, 'research-company.md'), 'utf8');
+    const rules = t.slice(t.indexOf('## 규칙'), t.indexOf('## 오늘 날짜'));
+    expect(rules).toMatch(/웹에서 직접 확인한 내용만 쓴다/);
+    expect(rules).toMatch(/"확인하지 못함"/);
+    expect(rules).toMatch(/sources에 제목과 주소/);
+    expect(rules).toMatch(/같은 이름의 다른 회사와 헷갈리지 않게/);
+    expect(rules).toMatch(/로그인해야 보이는 페이지[^\n]*읽지 않는다/);
+    const vars = ['today', 'company_name', 'legal_name', 'aliases', 'posting_text'];
+    expect([...t.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort()).toEqual([...vars].sort());
   });
 
   test('TC-TAILOR-15 용어 맞추기 프롬프트: 첫 규칙, 모든 변수, 자기소개·제목·순서·기술 스택·숫자 고정', () => {

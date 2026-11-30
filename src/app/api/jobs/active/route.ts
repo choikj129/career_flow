@@ -7,11 +7,16 @@ export async function GET() {
   const running = jobs.filter((j) => j.status === "running");
   const target = running[0] ?? jobs[0];
   const postingId = (target?.payload as { postingId?: number } | null)?.postingId;
-  // 맞춤 이력서 작업(용어 맞추기·다듬기)은 그 공고의 맞춤 이력서 탭으로 연결한다
-  const tailoring = target?.type === "tailor_resume" || target?.type === "revise_tailored";
+  // 맞춤 이력서 작업(용어 맞추기·다듬기)은 맞춤 이력서 탭, 기업 조사는 기업 정보 탭으로 연결한다
+  const tab =
+    target?.type === "tailor_resume" || target?.type === "revise_tailored"
+      ? "?tab=tailored"
+      : target?.type === "research_company"
+        ? "?tab=company"
+        : "";
   return Response.json({
     running: running.length,
     queued: jobs.length - running.length,
-    href: postingId != null ? `/postings/${postingId}${tailoring ? "?tab=tailored" : ""}` : null,
+    href: postingId != null ? `/postings/${postingId}${tab}` : null,
   });
 }

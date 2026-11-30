@@ -30,7 +30,9 @@ import { resumeDisplay, resumeLabel } from "@/lib/applications/submitted";
 import { activeTailorJob, latestTailorJob } from "@/lib/tailored/repo";
 import { TailoredTab } from "./TailoredTab";
 import { listRevisionLabels } from "@/lib/tailored/repo";
+import { getLatestCompanyResearch, latestResearchJob } from "@/lib/research/repo";
 import { ApplyForm } from "./ApplyForm";
+import { CompanyTab } from "./CompanyTab";
 import { CompanyLink } from "./CompanyLink";
 import { EditPostingInfo } from "./EditPostingInfo";
 import { DeletePostingButton } from "./DeletePostingButton";
@@ -41,8 +43,8 @@ import { RecordActions } from "./RecordActions";
 import { RetryButton } from "./RetryButton";
 import { StatusChange } from "./StatusChange";
 
-type Tab = "analysis" | "tailored" | "raw" | "record";
-const TAB_LABELS: Record<Tab, string> = { analysis: "분석", tailored: "맞춤 이력서", raw: "공고 원문", record: "지원 기록" };
+type Tab = "analysis" | "company" | "tailored" | "raw" | "record";
+const TAB_LABELS: Record<Tab, string> = { analysis: "분석", company: "기업 정보", tailored: "맞춤 이력서", raw: "공고 원문", record: "지원 기록" };
 const TABS = Object.keys(TAB_LABELS) as Tab[];
 
 export default function PostingPage(props: PageProps<"/postings/[id]">) {
@@ -101,6 +103,10 @@ async function PostingDetail({
   const analyzed = getLatestAnalysis(postingId) != null;
   const tailorActive = activeTailorJob(postingId) != null;
   const tailorFailed = !tailorActive && latestTailorJob(postingId)?.status === "failed";
+  const researchJob = company ? latestResearchJob(company.id) : undefined;
+  const researchActive = researchJob != null && (researchJob.status === "queued" || researchJob.status === "running");
+  const researchFailed =
+    researchJob?.status === "failed" && company != null && (getLatestCompanyResearch(company.id)?.jobId ?? 0) < researchJob.id;
   const tabHref = (t: Tab) => `/postings/${postingId}${t === "analysis" ? "" : `?tab=${t}`}`;
   const title =
     posting.positionTitle ?? (analyzed ? "(포지션 미상)" : jobActive ? "분석 중인 공고" : "아직 분석되지 않은 공고");
@@ -180,7 +186,9 @@ async function PostingDetail({
             {TAB_LABELS[t]}
             {t === "analysis" && jobActive && <span className="dot-flag" title="분석 중">…</span>}
             {t === "analysis" && !jobActive && jobFailed && <span className="dot-flag" title="분석 실패">!</span>}
-            {t === "tailored" && tailorActive && <span className="dot-flag" title="맞춤 작업 중">…</span>}
+            {t === "company" && researchActive && <span className="dot-flag" title="기업 조사 중">…</span>}
+            {t === "company" && researchFailed && <span className="dot-flag" title="기업 조사 실패">!</span>}
+            {t === "tailored" && tailorActive &&<span className="dot-flag" title="맞춤 작업 중">…</span>}
             {t === "tailored" && tailorFailed && <span className="dot-flag" title="맞춤 작업 실패">!</span>}
           </Link>
         ))}
@@ -196,6 +204,9 @@ async function PostingDetail({
             jobActive={jobActive}
             jobFailed={jobFailed}
           />
+        )}
+        {tab === "company" && (
+          <CompanyTab postingId={postingId} companyId={company?.id ?? null} companyName={company?.displayName ?? ""} />
         )}
         {tab === "tailored" && <TailoredTab postingId={postingId} />}
         {tab === "raw" && <RawTab posting={posting} />}

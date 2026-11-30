@@ -43,6 +43,13 @@
       "when": 1795169452192,
       "tag": "0005_tailored",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796037827237,
+      "tag": "0006_company_research",
+      "breakpoints": true
     }
   ]
 }

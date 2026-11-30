@@ -2,6 +2,7 @@ import { index, integer, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqli
 import type { SubmittedDocs } from '@/lib/documents/files';
 import type { SiteId, ApplicationStatus, JobType, JobStatus, AiErrorKind, SubmittedResume } from '@/lib/domain/types';
 import type { KitError, KitFile, KitParsed, KitWarning } from '@/lib/kit/types';
+import type { CompanyResearchResult } from '@/lib/ai/tasks/research-schemas';
 
 export const resumeVersions = sqliteTable('resume_versions', {
   id: integer('id').primaryKey({ autoIncrement: true }),
@@ -115,6 +116,19 @@ export const settings = sqliteTable('settings', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
 });
+
+/** 기업 조사(D-35): 공고 분석 뒤 회사마다 웹 검색으로 조사한 결과. 조사할 때마다 새 행, 최신 1건을 쓴다. */
+export const companyResearch = sqliteTable(
+  'company_research',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    companyId: integer('company_id').notNull().references(() => companies.id),
+    jobId: integer('job_id').notNull().references(() => aiJobs.id),
+    result: text('result', { mode: 'json' }).$type<CompanyResearchResult>().notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [index('company_research_company_id_idx').on(t.companyId)],
+);
 
 /** 서류 키트: 사용자가 올린 가이드·기본 서류·규칙·마스터스토리. 파일은 data/kit/<id>/에 보관한다. 올릴 때마다 새 행. */
 export const kits = sqliteTable('kits', {
