@@ -2,7 +2,7 @@
 // 작업 종류는 --json-schema 의 최상위 키로 구분하고, 입력 텍스트의 `키: 값` 줄에서 결과를 만든다.
 //
 // 환경변수
-//   FAKE_CLAUDE_CONTROL  JSON 파일 경로. {"mode": "ok|auth|limit|garbage|schema_bad", "delayMs": 숫자}. 호출마다 다시 읽는다.
+//   FAKE_CLAUDE_CONTROL  JSON 파일 경로. {"mode": "ok|auth|limit|garbage|schema_bad", "delayMs": 숫자, "researchDelayMs": 숫자(기업 조사만)}. 호출마다 다시 읽는다.
 //   FAKE_CLAUDE_LOG      호출 기록을 한 줄씩 덧붙일 파일 경로({kind, model, tools, stdinLength, args})
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 
@@ -63,7 +63,9 @@ if (process.env.FAKE_CLAUDE_LOG) {
   );
 }
 
-if (control.delayMs) await new Promise((r) => setTimeout(r, control.delayMs));
+// 기업 조사는 분석 뒤 같은 큐에 자동으로 들어온다. 분석 대기·순서 테스트의 delayMs가 조사까지 늘리지 않게 따로 둔다(researchDelayMs).
+const delay = kind === 'research_company' ? control.researchDelayMs : control.delayMs;
+if (delay) await new Promise((r) => setTimeout(r, delay));
 
 const out = (o) => process.stdout.write(JSON.stringify(o));
 const success = (structured) =>

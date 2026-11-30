@@ -30,7 +30,7 @@ import { resumeDisplay, resumeLabel } from "@/lib/applications/submitted";
 import { activeTailorJob, latestTailorJob } from "@/lib/tailored/repo";
 import { TailoredTab } from "./TailoredTab";
 import { listRevisionLabels } from "@/lib/tailored/repo";
-import { getLatestCompanyResearch, latestResearchJob } from "@/lib/research/repo";
+import { getResearchState } from "@/lib/research/repo";
 import { ApplyForm } from "./ApplyForm";
 import { CompanyTab } from "./CompanyTab";
 import { CompanyLink } from "./CompanyLink";
@@ -103,10 +103,7 @@ async function PostingDetail({
   const analyzed = getLatestAnalysis(postingId) != null;
   const tailorActive = activeTailorJob(postingId) != null;
   const tailorFailed = !tailorActive && latestTailorJob(postingId)?.status === "failed";
-  const researchJob = company ? latestResearchJob(company.id) : undefined;
-  const researchActive = researchJob != null && (researchJob.status === "queued" || researchJob.status === "running");
-  const researchFailed =
-    researchJob?.status === "failed" && company != null && (getLatestCompanyResearch(company.id)?.jobId ?? 0) < researchJob.id;
+  const research = company ? getResearchState(company.id) : null; // 탭 표시와 기업 정보 탭이 함께 쓴다
   const tabHref = (t: Tab) => `/postings/${postingId}${t === "analysis" ? "" : `?tab=${t}`}`;
   const title =
     posting.positionTitle ?? (analyzed ? "(포지션 미상)" : jobActive ? "분석 중인 공고" : "아직 분석되지 않은 공고");
@@ -186,9 +183,9 @@ async function PostingDetail({
             {TAB_LABELS[t]}
             {t === "analysis" && jobActive && <span className="dot-flag" title="분석 중">…</span>}
             {t === "analysis" && !jobActive && jobFailed && <span className="dot-flag" title="분석 실패">!</span>}
-            {t === "company" && researchActive && <span className="dot-flag" title="기업 조사 중">…</span>}
-            {t === "company" && researchFailed && <span className="dot-flag" title="기업 조사 실패">!</span>}
-            {t === "tailored" && tailorActive &&<span className="dot-flag" title="맞춤 작업 중">…</span>}
+            {t === "company" && research?.active && <span className="dot-flag" title="기업 조사 중">…</span>}
+            {t === "company" && research?.failed && <span className="dot-flag" title="기업 조사 실패">!</span>}
+            {t === "tailored" && tailorActive && <span className="dot-flag" title="맞춤 작업 중">…</span>}
             {t === "tailored" && tailorFailed && <span className="dot-flag" title="맞춤 작업 실패">!</span>}
           </Link>
         ))}
@@ -206,7 +203,7 @@ async function PostingDetail({
           />
         )}
         {tab === "company" && (
-          <CompanyTab postingId={postingId} companyId={company?.id ?? null} companyName={company?.displayName ?? ""} />
+          <CompanyTab postingId={postingId} state={research} companyName={company?.displayName ?? ""} />
         )}
         {tab === "tailored" && <TailoredTab postingId={postingId} />}
         {tab === "raw" && <RawTab posting={posting} />}

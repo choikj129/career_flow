@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { listActiveJobs } from "@/lib/ai/queue";
+import { getPosting } from "@/lib/postings/repo";
 
 export async function GET() {
   await connection();
@@ -17,6 +18,7 @@ export async function GET() {
   return Response.json({
     running: running.length,
     queued: jobs.length - running.length,
-    href: postingId != null ? `/postings/${postingId}${tab}` : null,
+    // 기업 조사는 공고를 지워도 계속 도므로 공고가 남아 있을 때만 연결한다
+    href: postingId != null && getPosting(postingId) ? `/postings/${postingId}${tab}` : null,
   });
 }

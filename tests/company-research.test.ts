@@ -28,7 +28,9 @@ import {
   enqueueCompanyResearch,
   enqueueCompanyResearchIfNeeded,
   getLatestCompanyResearch,
+  getResearchState,
   isResearchStale,
+  latestResearchJob,
   saveCompanyResearch,
 } from '@/lib/research/repo';
 import type { Db } from '@/lib/db/client';
@@ -142,7 +144,55 @@ test('TC-CR-06 manual research refuses while one is active', () => {
 test('isResearchStale uses the stale days', () => {
   const now = new Date('2026-11-30T12:00:00Z');
   expect(isResearchStale('2026-11-01T12:00:00Z', now)).toBe(false); // 29일
+  expect(isResearchStale('2026-10-31T12:00:00Z', now)).toBe(false); // 정확히 30일: "30일을 넘었을 때만"
   expect(isResearchStale('2026-10-30T11:00:00Z', now)).toBe(true); // 31일 넘음
+  expect(isResearchStale('잘못된 값', now)).toBe(true); // 읽을 수 없으면 다시 조사
+});
+
+test('TC-CR-01 failed analysis queues no research; re-analysis with fresh research queues none', async () => {
+  const db = makeTestDb();
+  saveResumeVersion({ ...emptyResume(), summary: '요약' }, undefined, db);
+  const reg = registerPosting({ pastedText: '가상테크 공고' }, db);
+  await expect(
+    handlers.analyze_posting({ jobId: reg.jobId!, payload: { postingId: reg.postingId }, runner: new FakeRunner({ bad: true }), workDir: workDir(), db }),
+  ).rejects.toThrow();
+  expect(latestJobFor('research_company', () => true, db)).toBeUndefined();
+
+  const { postingId, companyId } = await analyzed(db);
+  const job = researchJob(db, companyId)!;
+  db.$client.prepare("update ai_jobs set status='succeeded' where id=?").run(job.id);
+  saveCompanyResearch(companyId, job.id, RESEARCH, db);
+  await handlers.analyze_posting({ jobId: job.id, payload: { postingId }, runner: new FakeRunner(ANALYSIS), workDir: workDir(), db });
+  expect(researchJob(db, companyId)).toBeUndefined();
+});
+
+test('getResearchState: active / failed after the last result / fresh', () => {
+  const db = makeTestDb();
+  const companyId = findOrCreateCompany({ displayName: '가상테크' }, db);
+  expect(getResearchState(companyId, db)).toMatchObject({ research: undefined, active: false, failed: false });
+  const j1 = enqueueCompanyResearch(companyId, null, db);
+  expect(getResearchState(companyId, db).active).toBe(true);
+  db.$client.prepare("update ai_jobs set status='succeeded' where id=?").run(j1);
+  saveCompanyResearch(companyId, j1, RESEARCH, db);
+  const j2 = enqueueCompanyResearch(companyId, null, db);
+  db.$client.prepare("update ai_jobs set status='failed', error_kind='cli' where id=?").run(j2);
+  const s = getResearchState(companyId, db);
+  expect(s).toMatchObject({ active: false, failed: true });
+  expect(s.research?.jobId).toBe(j1);
+  expect(s.job?.id).toBe(j2);
+});
+
+test('research jobs are found by company in SQL, not only among the latest 200', () => {
+  const db = makeTestDb();
+  const old = findOrCreateCompany({ displayName: '오래된회사' }, db);
+  const oldJob = enqueueCompanyResearch(old, null, db);
+  db.$client.prepare("update ai_jobs set status='failed' where id=?").run(oldJob);
+  for (let i = 0; i < 205; i++) {
+    const c = findOrCreateCompany({ displayName: `가상회사${i}` }, db);
+    const j = enqueueCompanyResearch(c, null, db);
+    db.$client.prepare("update ai_jobs set status='succeeded' where id=?").run(j);
+  }
+  expect(latestResearchJob(old, db)?.id).toBe(oldJob);
 });
 
 test('TC-CR-02 research job uses web tools only, 10 min timeout, sonnet, and saves the result', async () => {
@@ -211,7 +261,7 @@ test('TC-CR-04 sparse research output passes the schema', () => {
   expect(() => CompanyResearch.parse(sparse)).not.toThrow();
 });
 
-test('TC-CR-05 merging companies moves research to the kept company', () => {
+test('TC-CR-05 merging companies moves research and queued research jobs to the kept company', () => {
   const db = makeTestDb();
   const keep = findOrCreateCompany({ displayName: '가상테크' }, db);
   const remove = findOrCreateCompany({ displayName: '가상테크놀로지' }, db);
@@ -219,4 +269,5 @@ test('TC-CR-05 merging companies moves research to the kept company', () => {
   saveCompanyResearch(remove, jobId, RESEARCH, db);
   mergeCompanies(keep, remove, db);
   expect(getLatestCompanyResearch(keep, db)?.result.overview).toBe(RESEARCH.overview);
+  expect((getJob(jobId, db)!.payload as { companyId: number }).companyId).toBe(keep);
 });

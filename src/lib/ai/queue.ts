@@ -50,17 +50,18 @@ export const LATEST_JOB_LIMIT = 200;
 
 /**
  * 그 종류의 가장 최근 작업(match를 만족하는 것). result·usage(큰 JSON)는 읽지 않는다.
- * 읽는 범위를 SQL로 좁힌다: postingId(payload.postingId가 같은 것만), statuses(상태 필터), limit(최근 N건, 기본 LATEST_JOB_LIMIT).
+ * 읽는 범위를 SQL로 좁힌다: postingId·companyId(payload의 같은 키가 같은 것만), statuses(상태 필터), limit(최근 N건, 기본 LATEST_JOB_LIMIT).
  * match는 그 위에서 한 번 더 거른다.
  */
 export function latestJobFor(
   type: JobType,
   match: (payload: JobPayload | null) => boolean,
   db: Db = getDb(),
-  opts: { postingId?: number; statuses?: JobStatus[]; limit?: number } = {},
+  opts: { postingId?: number; companyId?: number; statuses?: JobStatus[]; limit?: number } = {},
 ): JobSummary | undefined {
   const conds = [eq(aiJobs.type, type)];
   if (opts.postingId != null) conds.push(sql`json_extract(${aiJobs.payload}, '$.postingId') = ${opts.postingId}`);
+  if (opts.companyId != null) conds.push(sql`json_extract(${aiJobs.payload}, '$.companyId') = ${opts.companyId}`);
   if (opts.statuses?.length) conds.push(inArray(aiJobs.status, opts.statuses));
   const rows = db
     .select({

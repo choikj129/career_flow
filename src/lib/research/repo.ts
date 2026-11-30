@@ -9,9 +9,11 @@ export const RESEARCH_STALE_DAYS = 30;
 
 export type CompanyResearchRow = typeof companyResearch.$inferSelect;
 
-/** 순수 함수. 조사 시각이 RESEARCH_STALE_DAYS보다 오래됐는지. */
+/** 순수 함수. 조사 시각이 RESEARCH_STALE_DAYS보다 오래됐는지. 시각을 읽을 수 없으면 오래된 것으로 본다(다시 조사). */
 export function isResearchStale(createdAt: string, now: Date = new Date()): boolean {
-  return now.getTime() - new Date(createdAt).getTime() > RESEARCH_STALE_DAYS * 86_400_000;
+  const t = new Date(createdAt).getTime();
+  if (Number.isNaN(t)) return true;
+  return now.getTime() - t > RESEARCH_STALE_DAYS * 86_400_000;
 }
 
 export function saveCompanyResearch(
@@ -34,14 +36,32 @@ export function getLatestCompanyResearch(companyId: number, db: Db = getDb()): C
     .get();
 }
 
-/** 그 회사의 가장 최근 조사 작업(상태 무관). */
+/** 그 회사의 가장 최근 조사 작업(상태 무관). 회사로 SQL에서 거르므로 다른 회사 작업이 많아도 찾는다. */
 export function latestResearchJob(companyId: number, db: Db = getDb()): JobSummary | undefined {
-  return latestJobFor('research_company', (p) => p?.companyId === companyId, db);
+  return latestJobFor('research_company', () => true, db, { companyId });
 }
 
 /** 그 회사의 대기·실행 중 조사 작업. */
 export function activeResearchJob(companyId: number, db: Db = getDb()): JobSummary | undefined {
-  return latestJobFor('research_company', (p) => p?.companyId === companyId, db, { statuses: ['queued', 'running'] });
+  return latestJobFor('research_company', () => true, db, { companyId, statuses: ['queued', 'running'] });
+}
+
+export type ResearchState = {
+  research: CompanyResearchRow | undefined;
+  job: JobSummary | undefined;
+  /** 조사 작업이 대기·실행 중 */
+  active: boolean;
+  /** 마지막 조사 결과보다 나중 작업이 실패함(결과가 없으면 마지막 작업 실패) */
+  failed: boolean;
+};
+
+/** 공고 상세의 탭 표시(…, !)와 기업 정보 탭이 함께 쓰는 조사 상태. 조회 2번. */
+export function getResearchState(companyId: number, db: Db = getDb()): ResearchState {
+  const research = getLatestCompanyResearch(companyId, db);
+  const job = latestResearchJob(companyId, db);
+  const active = job != null && (job.status === 'queued' || job.status === 'running');
+  const failed = !active && job?.status === 'failed' && (!research || research.jobId < job.id);
+  return { research, job, active, failed };
 }
 
 /** 수동 조사([조사하기]·[다시 조사]). 진행 중이면 거절한다. postingId는 진행 표시를 이어 줄 공고. */

@@ -4,7 +4,7 @@ import { listActiveJobs } from "@/lib/ai/queue";
 import { CompanyResearch, type CompanyResearchResult } from "@/lib/ai/tasks/research-schemas";
 import { formatDateTime } from "@/lib/domain/dates";
 import { isHttpUrl } from "@/lib/domain/normalize";
-import { getLatestCompanyResearch, isResearchStale, latestResearchJob, RESEARCH_STALE_DAYS } from "@/lib/research/repo";
+import { isResearchStale, RESEARCH_STALE_DAYS, type ResearchState } from "@/lib/research/repo";
 import { JobStatus } from "../../_components/JobStatus";
 import { ResearchButton } from "./ResearchButton";
 
@@ -156,8 +156,8 @@ function ResearchView({ r }: { r: CompanyResearchResult }) {
 }
 
 /** 공고 상세 [기업 정보] 탭(D-35). 회사마다 저장된 최신 조사 결과와 진행·실패 상태. */
-export function CompanyTab({ postingId, companyId, companyName }: { postingId: number; companyId: number | null; companyName: string }) {
-  if (companyId == null) {
+export function CompanyTab({ postingId, state, companyName }: { postingId: number; state: ResearchState | null; companyName: string }) {
+  if (state == null) {
     return (
       <div className="card empty-hint">
         <h3>분석이 끝나면 기업 정보를 조사합니다.</h3>
@@ -165,11 +165,7 @@ export function CompanyTab({ postingId, companyId, companyName }: { postingId: n
       </div>
     );
   }
-  const research = getLatestCompanyResearch(companyId);
-  const job = latestResearchJob(companyId);
-  const active = job != null && (job.status === "queued" || job.status === "running");
-  // 실패 표시는 마지막 조사 결과보다 나중에 실패한 작업이 있을 때만
-  const failed = !active && job?.status === "failed" && (!research || research.jobId < job.id);
+  const { research, job, active, failed } = state; // 실패는 마지막 조사 결과보다 나중에 실패한 작업이 있을 때만
   const failure = failed && job ? describeJobFailure(job, job.type) : null;
   const parsed = research ? CompanyResearch.safeParse(research.result) : null;
   const stale = research ? isResearchStale(research.createdAt) : false;
