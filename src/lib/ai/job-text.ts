@@ -15,5 +15,7 @@ export function estimateText(type: JobType): string {
       return '공고 용어 맞추는 중… (보통 1~3분)';
     case 'revise_tailored':
       return '맞춤 이력서 다듬는 중… (보통 1~3분)';
+    case 'research_company':
+      return '기업 정보를 조사하는 중… (보통 2~6분)';
   }
 }

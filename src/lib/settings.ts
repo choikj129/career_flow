@@ -11,6 +11,7 @@ export const DEFAULT_MODELS: Record<JobType, 'opus' | 'sonnet' | 'haiku'> = {
   import_applications: 'sonnet',
   tailor_resume: 'opus',
   revise_tailored: 'opus',
+  research_company: 'sonnet', // 웹에서 찾아 정리하는 작업(D-35)
 };
 
 export function getModelFor(type: JobType, db: Db = getDb()): string {

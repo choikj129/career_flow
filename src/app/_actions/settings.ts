@@ -27,7 +27,7 @@ export async function checkLoginAction(): Promise<LoginCheckResult> {
 }
 
 const ModelSetting = z.object({
-  type: z.enum(['analyze_posting', 'import_resume', 'import_applications', 'tailor_resume', 'revise_tailored']),
+  type: z.enum(['analyze_posting', 'import_resume', 'import_applications', 'tailor_resume', 'revise_tailored', 'research_company']),
   model: z.enum(MODEL_CHOICES),
 });
 

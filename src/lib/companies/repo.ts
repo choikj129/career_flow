@@ -1,6 +1,6 @@
-import { eq, inArray, like, sql } from 'drizzle-orm';
+import { and, eq, inArray, like, sql } from 'drizzle-orm';
 import { getDb, type Db } from '@/lib/db/client';
-import { applications, companies, companyKeys, postings } from '@/lib/db/schema';
+import { aiJobs, applications, companies, companyKeys, companyResearch, postings } from '@/lib/db/schema';
 import { normalizeCompanyName } from '@/lib/domain/normalize';
 
 export type Company = typeof companies.$inferSelect;
@@ -97,6 +97,18 @@ export function mergeCompanies(keepId: number, removeId: number, db: Db = getDb(
     tx.update(postings).set({ companyId: keepId }).where(eq(postings.companyId, removeId)).run();
     tx.update(applications).set({ companyId: keepId }).where(eq(applications.companyId, removeId)).run();
     tx.update(companyKeys).set({ companyId: keepId }).where(eq(companyKeys.companyId, removeId)).run();
+    tx.update(companyResearch).set({ companyId: keepId }).where(eq(companyResearch.companyId, removeId)).run();
+    // 아직 돌지 않은 기업 조사 작업도 남는 회사를 조사하게 옮긴다(지운 회사를 찾다 실패하지 않게)
+    tx.update(aiJobs)
+      .set({ payload: sql`json_set(${aiJobs.payload}, '$.companyId', ${keepId})` })
+      .where(
+        and(
+          eq(aiJobs.type, 'research_company'),
+          eq(aiJobs.status, 'queued'),
+          sql`json_extract(${aiJobs.payload}, '$.companyId') = ${removeId}`,
+        ),
+      )
+      .run();
     if (!keep.legalName && remove.legalName) {
       tx.update(companies).set({ legalName: remove.legalName }).where(eq(companies.id, keepId)).run();
     }

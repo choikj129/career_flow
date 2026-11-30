@@ -45,6 +45,13 @@ describe('ClaudeCliRunner', () => {
   test('empty tools list passes empty string', () => {
     const args = buildClaudeArgs(req({ tools: [] }));
     expect(args[args.indexOf('--tools') + 1]).toBe('');
+    expect(args).not.toContain('--allowedTools');
+  });
+
+  test('web tools are pre-approved (dontAsk denies anything that would prompt), Read is not widened', () => {
+    const web = buildClaudeArgs(req({ tools: ['WebSearch', 'WebFetch'] }));
+    expect(web[web.indexOf('--allowedTools') + 1]).toBe('WebSearch,WebFetch');
+    expect(buildClaudeArgs(req({ tools: ['Read'] }))).not.toContain('--allowedTools');
   });
 
   test('falls back to parsing result text as JSON', async () => {

@@ -61,6 +61,7 @@ async function SettingsBody() {
     import_applications: getModelFor("import_applications"),
     tailor_resume: getModelFor("tailor_resume"),
     revise_tailored: getModelFor("revise_tailored"),
+    research_company: getModelFor("research_company"),
   };
   return (
     <>

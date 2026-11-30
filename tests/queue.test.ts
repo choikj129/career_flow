@@ -152,7 +152,9 @@ describe('job queue', () => {
     expect(maxActive).toBe(1);
   });
 
-  test('timeouts are 300s', () => {
-    expect(Object.values(JOB_TIMEOUT_MS).every((v) => v === 300_000)).toBe(true);
+  test('timeouts are 300s, company research 600s (web search)', () => {
+    const { research_company, ...rest } = JOB_TIMEOUT_MS;
+    expect(Object.values(rest).every((v) => v === 300_000)).toBe(true);
+    expect(research_company).toBe(600_000);
   });
 });

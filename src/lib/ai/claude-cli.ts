@@ -5,6 +5,12 @@ import { config } from '@/lib/config';
 import type { AiErrorKind } from '@/lib/domain/types';
 import { AiError, type AiRunner, type AiRunRequest, type AiRunResult } from './runner';
 
+/**
+ * 웹 도구는 권한 확인이 필요한 도구라 dontAsk·--permission-prompts none에서는 미리 허용하지 않으면 거절된다.
+ * 요청 도구 목록에 있을 때만 허용 규칙으로 넘긴다. Read는 넘기지 않는다(작업 폴더 밖까지 넓어지므로).
+ */
+const PRE_APPROVED_TOOLS = ['WebSearch', 'WebFetch'];
+
 /** 프롬프트는 포함하지 않는다(표준입력으로 보낸다). `--bare`는 쓰지 않는다(구독 로그인을 읽지 않음). */
 export function buildClaudeArgs(req: AiRunRequest): string[] {
   const args = [
@@ -17,6 +23,8 @@ export function buildClaudeArgs(req: AiRunRequest): string[] {
     '--model', req.model,
     '--tools', req.tools.join(','),
   ];
+  const allowed = req.tools.filter((t) => PRE_APPROVED_TOOLS.includes(t));
+  if (allowed.length > 0) args.push('--allowedTools', allowed.join(','));
   if (req.resumeSessionId) args.push('--resume', req.resumeSessionId);
   return args;
 }

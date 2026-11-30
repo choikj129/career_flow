@@ -4,6 +4,8 @@
 
 **Goal:** 공고 화면에서 면접 차수별 면접 준비 자료(회사 조사, 팀 과제, 예상 질문과 답변 소재, 부족한 점 대응, 역질문, 체크리스트, 출처)를 만들고, 대화로 추가 요청할 수 있게 한다. (설계서 7.6)
 
+> **2026-11-30 변경(D-35)**: 기업 조사는 공고 분석 뒤 회사별로 먼저 해 둔다(`company_research`, `getLatestCompanyResearch`, 설계서 7.3.1). 이 계획을 시작할 때 `prepare_interview` 프롬프트에 그 결과를 넣어 `company` 부분은 재사용·보완만 하도록 Task 2를 고친다(웹 검색은 부족한 부분만).
+
 **Architecture:** 작업 큐에 `prepare_interview`, `revise_interview`를 추가한다. Claude Code에 웹 검색·웹 페이지 읽기만 허용해 회사를 조사하게 하고, 결과를 정해진 JSON 구조로 받아 차수별 리비전으로 저장한다. 입력 이력서는 **실제 제출한 이력서**(3단계 `resolveSubmittedResume`)를 쓴다. 추가 요청은 3단계의 `buildRevisionPrompt`로 매번 새 실행한다(D-11).
 
 **Tech Stack:** 1~3단계와 동일
