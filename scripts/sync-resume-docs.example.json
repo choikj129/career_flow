@@ -1,0 +1,18 @@
+{
+  "app": "http://127.0.0.1:3939",
+  "kit": [
+    { "path": "기본/공고맞춤_가이드.md", "as": "공고맞춤_가이드.md" },
+    { "path": ".claude/rules/resume-writing.md", "as": "작성규칙_resume-writing.md" },
+    { "path": "기본/경력_마스터스토리.md", "as": "경력_마스터스토리.md" },
+    { "path": "기본/이력서_백엔드.md", "as": "이력서_백엔드.md" },
+    { "path": "기본/경력기술서_백엔드.md", "as": "경력기술서_백엔드.md" },
+    { "path": "기본/이력서_FDE.md", "as": "이력서_FDE.md" },
+    { "path": "기본/경력기술서_FDE.md", "as": "경력기술서_FDE.md" },
+    { "path": "기본/템플릿/build_pdf.py", "as": "build_pdf.py" }
+  ],
+  "documents": [
+    { "path": "홍길동_이력서_백엔드.pdf", "kind": "resume" },
+    { "path": "홍길동_경력기술서_백엔드.pdf", "kind": "career" },
+    { "path": "홍길동_포트폴리오.pdf", "kind": "portfolio" }
+  ]
+}
