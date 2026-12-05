@@ -77,6 +77,7 @@ src/lib/
 ├─ documents/
 │  ├─ files.ts               서류 종류, 파일 이름 규칙, 지원일로 파일 고르기("모름"·"없음" 값 포함), 메모 "제출 서류" 줄 (순수)
 │  ├─ folder.ts              data/documents 폴더 읽기, 안전한 경로 풀기
+│  ├─ store.ts               받은 서류 PDF를 종류 폴더에 `종류_날짜.pdf`로 저장 (D-36, 서버)
 │  └─ migrate.ts             메모 "제출 서류" 줄 → 지원 기록 제출 서류 칸, 경력기술서·포트폴리오 "없음" 일회성 채우기
 ├─ search/dashboard.ts       대시보드 검색·필터·요약 지표, 묶음(서류 통과율은 stats/rates의 Tally)
 ├─ stats/
@@ -169,7 +170,8 @@ src/app/
 ├─ api/
 │  ├─ jobs/[id]/route.ts     작업 상태 조회 (JobStatus가 폴링)
 │  ├─ documents/[name]/route.ts  제출 서류 PDF 보기 (이름 규칙 + 종류 폴더 안만)
-│  ├─ kit/route.ts           서류 키트 올리기, 같은 출처만 (3단계)
+│  ├─ kit/route.ts           서류 키트 올리기, 같은 출처만 (3단계). 응답에 오류 내용(최대 10개)
+│  ├─ documents/route.ts     서류 PDF 받기(종류·날짜·파일), 같은 출처만, PDF·30MB (D-36)
 │  ├─ kit/[kitId]/[track]/[doc]/route.ts       기본 서류 PDF 보기 (3단계)
 │  ├─ tailored/[revisionId]/[doc]/route.ts     맞춤본 이력서·경력기술서 PDF·md·미리보기 HTML (3단계)
 │  ├─ tailored/[revisionId]/posting-md/route.ts 공고 요약 md (3단계)
@@ -285,7 +287,9 @@ scripts/
 ├─ start-career-flow.cmd    빌드 확인 → 실행 → 브라우저 열기 (바탕화면 바로가기용)
 ├─ seed-dev.ts              개발용 데이터 (data-dev/ 에만 씀)
 ├─ backfill-applied-datetime.ts  정렬용 일시 일회성 채우기 (data/ 안 파일을 읽음, --dry-run)
-└─ mark-docs-none.ts        경력기술서·포트폴리오 "없음" 일회성 채우기 (백업 후, --dry-run)
+├─ mark-docs-none.ts        경력기술서·포트폴리오 "없음" 일회성 채우기 (백업 후, --dry-run)
+├─ sync-resume-docs.mjs     이력서 프로젝트의 바뀐 키트·기본 서류 PDF를 앱에 보냄. 이력서 쪽 Stop 훅이 실행, Node 내장만 (D-36)
+└─ sync-resume-docs.example.json  위 스크립트 설정 예시(가상 이름). 실제 설정은 이력서 프로젝트 .claude/에
 
 data/                       git 제외. 위치는 CAREER_FLOW_DATA_DIR로 바꿀 수 있음
 ├─ career-flow.db           SQLite

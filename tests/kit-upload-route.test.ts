@@ -53,9 +53,12 @@ describe('POST /api/kit (TC-KIT-09)', () => {
 
   test('reports the count of read errors and the Korean limit message', async () => {
     const bad = await post(request([{ name: '가이드.md', data: '# 아무것도 없음' }]));
-    const body = (await bad.json()) as { ok: true; errorCount: number };
+    const body = (await bad.json()) as { ok: true; errorCount: number; errors: { file: string; where: string; message: string }[] };
     expect(body.ok).toBe(true);
     expect(body.errorCount).toBeGreaterThan(0);
+    // TC-RS-04: 오류 내용도 준다(동기화 스크립트가 이력서 세션에 그대로 돌려준다), 최대 10개
+    expect(body.errors.length).toBe(Math.min(body.errorCount, 10));
+    expect(body.errors[0]).toEqual({ file: expect.any(String), where: expect.any(String), message: expect.any(String) });
 
     const tooMany = await post(request(Array.from({ length: 11 }, (_, i) => ({ name: `파일${i}.md`, data: 'x' }))));
     expect(tooMany.status).toBe(400);

@@ -1,9 +1,13 @@
 import { isSameAsLatestKit, KIT_MAX_TOTAL_BYTES, saveKit } from '@/lib/kit/repo';
 import { isSameOrigin } from '@/lib/same-origin';
+import type { KitError } from '@/lib/kit/types';
 
 export type KitUploadResponse =
-  | { ok: true; unchanged: boolean; kitId: number; errorCount: number }
+  | { ok: true; unchanged: boolean; kitId: number; errorCount: number; errors: KitError[] }
   | { ok: false; error: string };
+
+/** 응답에 넣는 오류 내용 수. 동기화 스크립트(D-36)가 이력서 세션에 그대로 돌려준다 */
+const KIT_ERRORS_IN_RESPONSE = 10;
 
 const json = (body: KitUploadResponse, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -28,10 +32,10 @@ export async function POST(req: Request) {
   try {
     const files = await Promise.all(picked.map(async (f) => ({ name: f.name, data: Buffer.from(await f.arrayBuffer()) })));
     if (isSameAsLatestKit(files)) {
-      return json({ ok: true, unchanged: true, kitId: 0, errorCount: 0 });
+      return json({ ok: true, unchanged: true, kitId: 0, errorCount: 0, errors: [] });
     }
     const { kitId, errors } = saveKit(files);
-    return json({ ok: true, unchanged: false, kitId, errorCount: errors.length });
+    return json({ ok: true, unchanged: false, kitId, errorCount: errors.length, errors: errors.slice(0, KIT_ERRORS_IN_RESPONSE) });
   } catch (e) {
     // saveKit의 한국어 오류(파일 수·크기·이름)를 그대로 보인다
     return json({ ok: false, error: e instanceof Error ? e.message : String(e) }, 400);
