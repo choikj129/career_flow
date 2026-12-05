@@ -188,6 +188,37 @@ describe('sync-resume-docs.mjs', () => {
     expect(manual.stdout).toContain('키트');
   });
 
+  test('TC-RS-13 confirm mode: the hook asks once per set of changes, a manual run sends', async () => {
+    const app = await fakeApp();
+    const p = project(app.url);
+    const cfg = JSON.parse(readFileSync(p.config, 'utf8')) as Record<string, unknown>;
+    writeFileSync(p.config, JSON.stringify({ ...cfg, confirm: true }));
+
+    // 처음: 보내지 않고, 사용자에게 물어보라고 이력서 세션에 돌려준다(보낼 명령 포함)
+    const first = await run(p.config, { hook: STOP });
+    expect(app.got).toHaveLength(0);
+    const ask = JSON.parse(first.stdout) as { decision: string; reason: string };
+    expect(ask.decision).toBe('block');
+    expect(ask.reason).toContain('보낼까요');
+    expect(ask.reason).toContain('가상_이력서.pdf');
+    expect(ask.reason).toContain(`--config ${p.config.replaceAll('\\', '/')}`);
+
+    // 같은 변경 묶음이면 다시 묻지 않는다(사용자가 "아직"이라고 한 경우), 훅이 이어 가는 중에도 묻지 않는다
+    expect((await run(p.config, { hook: STOP })).stdout).toBe('');
+    writeFileSync(join(p.root, '기본', '가이드.md'), '# 가이드 v2');
+    expect((await run(p.config, { hook: { ...STOP, stop_hook_active: true } })).stdout).toBe('');
+    // 변경이 더 생기면 그것까지 묶어 다시 묻는다
+    const again = JSON.parse((await run(p.config, { hook: STOP })).stdout) as { decision: string };
+    expect(again.decision).toBe('block');
+    expect(app.got).toHaveLength(0);
+
+    // "보내"라고 하면 이력서 세션이 손으로 실행 → 보내고, 그다음 훅은 조용하다
+    const manual = await run(p.config);
+    expect(manual.code).toBe(0);
+    expect(app.got.map((g) => g.path).sort()).toEqual(['/api/documents', '/api/documents', '/api/kit']);
+    expect((await run(p.config, { hook: STOP })).stdout).toBe('');
+  });
+
   test('a missing kit file is reported and nothing of the kit is sent', async () => {
     const app = await fakeApp();
     const p = project(app.url);
