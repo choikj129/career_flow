@@ -94,6 +94,10 @@ npm run start
    - 앱이 꺼져 있으면 "연결하지 못해"라고만 알리고, 다음 응답이 끝날 때 다시 보냅니다. 훅 실패가 이력서 세션을 막지 않습니다.
    - 보낸 기록은 설정 옆 `career-flow-sync.state.json`에 남습니다. 이 파일을 지우면 다음 실행 때 모두 다시 보냅니다.
 4. 손으로 실행: `node scripts/sync-resume-docs.mjs --config <설정 파일>`, 무엇을 보낼지만 보려면 `--dry-run`.
+5. **물어보고 보내기**(설정에 `"confirm": true`, 2026-12-05): 서류를 여러 번 고치는 동안에는 보내지 않고, 마지막에 한 번만 보내고 싶을 때 씁니다.
+   - 훅은 보내지 않고, 보내지 않은 변경이 있으면 이력서 세션 Claude에게 "작업이 끝났으면 사용자에게 보낼지 물어보라"고 돌려줍니다. 같은 변경으로는 한 번만 묻고, 서류가 더 바뀌면 그것까지 묶어 다시 묻습니다.
+   - 사용자가 보내라고 하면 Claude가 안내받은 명령(`node C:/project/career_flow/scripts/sync-resume-docs.mjs --config …`)을 실행해 보냅니다. 아직이라고 하면 보내지 않습니다.
+   - 이 명령만 허가 확인 없이 실행되게 하려면 이력서 프로젝트 `.claude/settings.local.json`의 `permissions.allow`에 `Bash(node C:/project/career_flow/scripts/sync-resume-docs.mjs *)`와 `PowerShell(node C:/project/career_flow/scripts/sync-resume-docs.mjs *)`를 넣습니다.
 
 ## 데이터와 백업
 

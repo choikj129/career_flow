@@ -10,6 +10,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const DOC_KINDS = new Set(['resume', 'career', 'portfolio']);
@@ -72,16 +73,30 @@ function loadConfig(path) {
     if (!DOC_KINDS.has(d.kind)) throw new Error(`서류 종류가 잘못됐습니다: ${d.kind}`);
     return { path: String(d.path), kind: d.kind };
   });
-  return { app: app.origin, root, kit, documents, statePath: resolve(configDir, 'career-flow-sync.state.json') };
+  return {
+    app: app.origin,
+    root,
+    kit,
+    documents,
+    confirm: cfg.confirm === true,
+    configPath: resolve(path),
+    statePath: resolve(configDir, 'career-flow-sync.state.json'),
+  };
 }
 
 function loadState(path) {
   try {
     const s = JSON.parse(readFileSync(path, 'utf8'));
-    return { kit: s.kit ?? {}, documents: s.documents ?? {} };
+    return { kit: s.kit ?? {}, documents: s.documents ?? {}, askedFor: s.askedFor ?? null };
   } catch {
-    return { kit: {}, documents: {} };
+    return { kit: {}, documents: {}, askedFor: null };
   }
+}
+
+/** 이력서 세션이 그대로 실행할 보내기 명령(경로는 / 로, 권한 규칙과 같은 모양) */
+function sendCommand(cfg) {
+  const script = fileURLToPath(import.meta.url).replaceAll('\\', '/');
+  return `node ${script} --config ${cfg.configPath.replaceAll('\\', '/')}`;
 }
 
 function saveState(path, state) {
@@ -108,7 +123,7 @@ async function post(url, form) {
   return body;
 }
 
-async function sync(cfg, { dryRun }) {
+async function sync(cfg, { dryRun, hook }) {
   const state = loadState(cfg.statePath);
   const notes = []; // 사용자에게 보일 결과
   let kitErrors = null; // 이력서 세션이 고쳐야 할 키트 오류
@@ -143,11 +158,24 @@ async function sync(cfg, { dryRun }) {
     }
   }
 
+  const plan = [];
+  if (kitChanged) plan.push(`키트 ${kitFiles.length}개 올림: ${kitFiles.map((f) => f.as).join(', ')}`);
+  for (const d of docs) plan.push(`서류 ${d.kind} ${d.date}: ${d.path}`);
+
   if (dryRun) {
-    const plan = [];
-    if (kitChanged) plan.push(`키트 ${kitFiles.length}개 올림: ${kitFiles.map((f) => f.as).join(', ')}`);
-    for (const d of docs) plan.push(`서류 ${d.kind} ${d.date}: ${d.path}`);
     return { notes: [...(plan.length ? plan : ['보낼 것 없음']), ...notes], kitErrors: null, failed: false, dry: true };
+  }
+
+  // 묻는 모드(confirm): 훅은 보내지 않고, 이 변경 묶음에 대해 한 번만 "보낼지 물어보라"고 이력서 세션에 돌려준다
+  if (cfg.confirm && hook) {
+    if (plan.length === 0) return { notes, kitErrors: null, failed: false };
+    const pendingKey = sha256(
+      JSON.stringify([kitChanged ? kitFiles.map((f) => [f.as, f.hash]) : null, docs.map((d) => [d.path, d.hash])]),
+    );
+    if (hook.stop_hook_active || state.askedFor === pendingKey) return { notes: [], kitErrors: null, failed: false };
+    state.askedFor = pendingKey;
+    saveState(cfg.statePath, state);
+    return { notes: [], kitErrors: null, failed: false, ask: { plan, command: sendCommand(cfg) } };
   }
 
   let failed = missing.length > 0;
@@ -190,18 +218,31 @@ async function sync(cfg, { dryRun }) {
     if (progressed) saveState(cfg.statePath, state); // 그 전에 성공한 것은 남긴다(다시 보내지 않게)
     return { notes: [...notes, e.message], kitErrors, failed: true };
   }
-  if (kitChanged || docs.length > 0) saveState(cfg.statePath, state);
+  if (kitChanged || docs.length > 0) {
+    state.askedFor = null; // 보냈으니 다음 변경부터 다시 묻는다
+    saveState(cfg.statePath, state);
+  }
   return { notes, kitErrors, failed };
 }
 
-function kitErrorText(k) {
+function kitErrorText(k, confirm) {
   const lines = k.errors.map((e) => `- ${e.file} · ${e.where}: ${e.message}`);
   const more = k.count > k.errors.length ? [`- 외 ${k.count - k.errors.length}개`] : [];
   return [
     `Career Flow 서류 키트를 올렸지만 읽기 오류가 ${k.count}개 있습니다(앱은 오류 없는 이전 키트를 계속 씁니다).`,
-    '아래를 고치면 응답이 끝날 때 자동으로 다시 올립니다.',
+    confirm ? '아래를 고친 뒤 같은 보내기 명령을 다시 실행하세요.' : '아래를 고치면 응답이 끝날 때 자동으로 다시 올립니다.',
     ...lines,
     ...more,
+  ].join('\n');
+}
+
+function askText(ask) {
+  return [
+    'Career Flow 앱에 아직 보내지 않은 서류 변경이 있습니다.',
+    ...ask.plan.map((p) => `- ${p}`),
+    '이번 서류 작업이 끝났다면 사용자에게 "Career Flow 앱에 지금 보낼까요?"라고 물어보세요(고칠 것이 남았으면 묻지 말고 작업을 이어 가세요).',
+    `보내라고 하면 이 명령을 그대로 실행하세요: ${ask.command}`,
+    '아직이라고 하면 보내지 않습니다. 이 변경으로는 다시 묻지 않고, 서류가 더 바뀌면 그것까지 묶어 다시 묻습니다.',
   ].join('\n');
 }
 
@@ -211,9 +252,11 @@ async function main() {
   const emit = (obj) => process.stdout.write(JSON.stringify(obj));
 
   let result;
+  let cfg;
   try {
     if (!args.config) throw new Error('--config <설정 파일>을 주세요');
-    result = await sync(loadConfig(args.config), args);
+    cfg = loadConfig(args.config);
+    result = await sync(cfg, { ...args, hook });
   } catch (e) {
     const msg = `Career Flow 서류 동기화 실패: ${e instanceof Error ? e.message : String(e)}`;
     if (hook) emit({ systemMessage: msg });
@@ -222,13 +265,16 @@ async function main() {
   }
 
   if (!hook) {
-    if (result.kitErrors) result.notes.push(kitErrorText(result.kitErrors));
+    if (result.kitErrors) result.notes.push(kitErrorText(result.kitErrors, cfg.confirm));
     console.log(result.notes.length ? result.notes.join('\n') : '바뀐 서류 없음');
     process.exit(result.failed ? 1 : 0);
   }
-  // 훅: 키트 오류는 이력서 세션이 고치도록 한 번만 돌려준다(이미 훅 때문에 이어 가는 중이면 사용자에게만 알림)
-  if (result.kitErrors && !hook.stop_hook_active) {
-    emit({ decision: 'block', reason: kitErrorText(result.kitErrors) });
+  // 훅: 묻는 모드면 보낼지 물어보라고 돌려준다(변경 묶음마다 한 번)
+  if (result.ask) {
+    emit({ decision: 'block', reason: askText(result.ask) });
+  } else if (result.kitErrors && !hook.stop_hook_active) {
+    // 키트 오류는 이력서 세션이 고치도록 한 번만 돌려준다(이미 훅 때문에 이어 가는 중이면 사용자에게만 알림)
+    emit({ decision: 'block', reason: kitErrorText(result.kitErrors, cfg.confirm) });
   } else if (result.notes.length > 0) {
     emit({ systemMessage: `Career Flow에 반영: ${result.notes.join(' · ')}` });
   }
