@@ -14,6 +14,11 @@ import { basename, dirname, resolve } from 'node:path';
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const DOC_KINDS = new Set(['resume', 'career', 'portfolio']);
 const REQUEST_TIMEOUT_MS = 15_000;
+/** 훅 제한 시간(60초) 안에 끝내기 위한 전체 마감. 넘으면 남은 것은 다음 실행에 보낸다 */
+const TOTAL_BUDGET_MS = 45_000;
+/** 표준입력(훅 JSON)을 기다리는 시간. 손으로 실행할 때 파이프가 닫히지 않아도 멈추지 않게 */
+const STDIN_WAIT_MS = 2_000;
+const deadline = Date.now() + TOTAL_BUDGET_MS;
 
 class ConnectError extends Error {}
 
@@ -29,7 +34,13 @@ function parseArgs(argv) {
 async function readHookInput() {
   if (process.stdin.isTTY) return null;
   const chunks = [];
-  for await (const c of process.stdin) chunks.push(c);
+  const read = (async () => {
+    for await (const c of process.stdin) chunks.push(c);
+  })();
+  let timer;
+  await Promise.race([read, new Promise((ok) => (timer = setTimeout(ok, STDIN_WAIT_MS)))]);
+  clearTimeout(timer);
+  process.stdin.pause();
   const text = Buffer.concat(chunks).toString('utf8').trim();
   if (!text) return null;
   try {
@@ -80,9 +91,11 @@ function saveState(path, state) {
 }
 
 async function post(url, form) {
+  const left = deadline - Date.now();
+  if (left <= 1_000) throw new ConnectError('시간이 모자라 일부만 보냈습니다. 나머지는 다음 응답이 끝날 때 보냅니다.');
   let res;
   try {
-    res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    res = await fetch(url, { method: 'POST', body: form, signal: AbortSignal.timeout(Math.min(REQUEST_TIMEOUT_MS, left)) });
   } catch {
     throw new ConnectError('Career Flow 앱에 연결하지 못해 서류를 보내지 못했습니다. 앱을 켠 뒤 다음 응답이 끝나면 다시 보냅니다.');
   }
@@ -138,6 +151,7 @@ async function sync(cfg, { dryRun }) {
   }
 
   let failed = missing.length > 0;
+  let progressed = false; // 하나라도 보냈는지(연결이 끊겨도 그만큼은 상태에 남긴다)
   try {
     if (kitChanged) {
       const form = new FormData();
@@ -148,6 +162,7 @@ async function sync(cfg, { dryRun }) {
         notes.push(`키트를 올리지 못했습니다: ${r.error}`);
       } else {
         state.kit = Object.fromEntries(kitFiles.map((f) => [f.as, f.hash]));
+        progressed = true;
         if (r.unchanged) notes.push('키트: 앱의 최신 키트와 같아 그대로 둠');
         else if (r.errorCount > 0) {
           kitErrors = { count: r.errorCount, errors: r.errors ?? [] };
@@ -166,12 +181,14 @@ async function sync(cfg, { dryRun }) {
         notes.push(`${d.path}를 보내지 못했습니다: ${r.error}`);
       } else {
         state.documents[d.path] = d.hash;
+        progressed = true;
         notes.push(`${r.fileName}${r.replaced ? '(같은 날짜 파일 바꿈)' : ''}`);
       }
     }
   } catch (e) {
     if (!(e instanceof ConnectError)) throw e;
-    return { notes: [e.message], kitErrors: null, failed: true };
+    if (progressed) saveState(cfg.statePath, state); // 그 전에 성공한 것은 남긴다(다시 보내지 않게)
+    return { notes: [...notes, e.message], kitErrors, failed: true };
   }
   if (kitChanged || docs.length > 0) saveState(cfg.statePath, state);
   return { notes, kitErrors, failed };

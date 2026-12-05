@@ -3,10 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useToast } from "@/app/_components/Toast";
-
-type UploadResponse =
-  | { ok: true; unchanged: boolean; kitId: number; errorCount: number }
-  | { ok: false; error: string };
+import type { KitUploadResponse as UploadResponse } from "@/app/api/kit/route"; // 타입만(서버 코드는 번들에 들어가지 않음)
 
 /** [키트 파일 올리기]: 파일 여러 개(md 10개까지 + 스타일 1개, 파일당 1MB)를 골라 올린다. 같은 내용이면 새 버전을 만들지 않는다 */
 export function KitUpload() {
